@@ -539,6 +539,17 @@ function executePremadeParameterizedQuery($query, $parameters){
     return $result;
   }
 
+  /**
+   * Fetch 1-hop neighbours for multiple node IDs in a single Neo4j query.
+   */
+  function getNeighboursBatch(array $ids){
+    $cleanIds = array_values(array_unique(array_map('intval', $ids)));
+    return $this->client->run('
+      MATCH (n) WHERE id(n) IN $ids AND NOT n:priv_user
+      OPTIONAL MATCH (n)-[r]-(t) WHERE NOT t:priv_user
+      RETURN n, r, t', ['ids' => $cleanIds]);
+  }
+
   function crossreferenceSilo($id){
     //uses the built in node ID from ONE See_Also node to find all other See_Also nodes that share the same entity.
     //query is directed!

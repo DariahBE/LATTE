@@ -29,6 +29,7 @@ if (isset($_GET['property'])) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars(defined('PROJECTNAME') ? PROJECTNAME . ' - Interactive graph explorer' : 'Interactive graph explorer', ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/CSS/stylePublic.css?v=<?php echo filemtime(ROOT_DIR . '/CSS/stylePublic.css'); ?>">
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/CSS/browse.css?v=<?php echo filemtime(ROOT_DIR . '/CSS/browse.css'); ?>">
     <script type="text/javascript" src="<?php echo BASE_URL; ?>/JS/vis-network.min.js"></script>

@@ -21,6 +21,7 @@ $navbar = new Navbar($adminMode);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8');?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="/CSS/stylePublic.css">
     <script type="text/javascript" src="/JS/homepage.js"></script>
     <?php

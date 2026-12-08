@@ -88,6 +88,7 @@ if(array_key_exists('coreID', $core)){
   <head>
     <meta charset="utf-8">
     <title>Stable identifier: <?php echo htmlspecialchars($uuid, ENT_QUOTES, 'UTF-8');?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="/CSS/style_entities.css">
     <link rel="stylesheet" href="/CSS/stylePublic.css">
     <link rel="stylesheet" href="/CSS/overlaystyling.css">
@@ -337,7 +338,7 @@ if(array_key_exists('coreID', $core)){
                 renderRows(data.rows);
 
                 if (data.total === 0) {
-                  rangeEl.textContent = 'Showing 0 results';
+                  rangeEl.textContent = 'Showing 0 re lts';
                   pageEl.textContent = 'Page 1 of 1';
                 } else {
                   const startIdx = ((data.page - 1) * data.limit) + 1;

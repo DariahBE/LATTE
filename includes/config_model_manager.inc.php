@@ -401,6 +401,56 @@ PHP;
     }
 
     /**
+     * Resolve the relative path to the active application logo.
+     */
+    public static function getAppLogoRelativePath(): string {
+        try {
+            $model = self::getModel();
+            $settings = $model['settings'] ?? [];
+            $custom = trim((string)($settings['app_logo'] ?? ''));
+            if (
+                $custom !== '' &&
+                strpos($custom, 'images/branding/') === 0 &&
+                strpos($custom, '..') === false &&
+                file_exists(ROOT_DIR . '/' . $custom)
+            ) {
+                return $custom;
+            }
+        } catch (\Throwable $e) {
+            // Fall back to default logo if configuration cannot be read.
+        }
+        return 'images/logo.png';
+    }
+
+    /**
+     * Build the cache-busted public URL for the active application logo.
+     */
+    public static function getAppLogoUrl(string $base = ''): string {
+        $rel = self::getAppLogoRelativePath();
+        $full = ROOT_DIR . '/' . $rel;
+        $ver = file_exists($full) ? ('?v=' . filemtime($full)) : '';
+        return rtrim($base, '/') . '/' . $rel . $ver;
+    }
+
+    /**
+     * Render a HTML <link rel="icon"> tag using the active application logo.
+     */
+    public static function renderSiteIconLink(string $base = ''): string {
+        $rel = self::getAppLogoRelativePath();
+        $ext = strtolower(pathinfo($rel, PATHINFO_EXTENSION));
+        $mimeMap = [
+            'png' => 'image/png',
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'ico' => 'image/x-icon',
+        ];
+        $typeAttr = isset($mimeMap[$ext]) ? ' type="' . $mimeMap[$ext] . '"' : '';
+        $url = htmlspecialchars(self::getAppLogoUrl($base), ENT_QUOTES, 'UTF-8');
+        return '<link rel="icon"' . $typeAttr . ' href="' . $url . '">';
+    }
+
+    /**
      * Save multiple system settings into SQLite.
      */
     public static function saveSettings(array $settings, bool $triggerRebuild = true): void {

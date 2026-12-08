@@ -37,6 +37,7 @@ $entities = ConfigModelManager::getAllEntitiesWithProperties();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Entity management - <?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/CSS/stylePublic.css">
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/CSS/overlaystyling.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
@@ -261,13 +262,36 @@ $entities = ConfigModelManager::getAllEntitiesWithProperties();
                 </div>
             </div>
         <?php else: ?>
-            <?php foreach ($entities as $entity): ?>
+            <?php
+                $coreEntities = [];
+                $addedEntities = [];
+                foreach ($entities as $entityItem) {
+                    if (isset($coreSpecs[$entityItem['name']])) {
+                        $coreEntities[] = $entityItem;
+                    } else {
+                        $addedEntities[] = $entityItem;
+                    }
+                }
+                $orderedEntities = array_merge($coreEntities, $addedEntities);
+                $coreCount = count($coreEntities);
+                $addedCount = count($addedEntities);
+            ?>
+            <?php if ($coreCount > 0): ?>
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-700" id="core-entities-heading">
+                    <i class="fas fa-shield-alt text-[11px]"></i>
+                    <span>Core LATTE entities (<?= $coreCount ?>)</span>
+                </div>
+            <?php endif; ?>
+            <?php foreach ($orderedEntities as $entityIdx => $entity): ?>
                 <?php
                     $isCoreEntity = isset($coreSpecs[$entity['name']]);
+                    $isLastCoreEntity = ($isCoreEntity && $entityIdx === $coreCount - 1);
+                    $cardBorderClass = $isCoreEntity ? 'border-indigo-200/90 hover:border-indigo-300' : 'border-slate-200/80 hover:border-slate-300';
+                    $cardHeaderClass = $isCoreEntity ? 'bg-indigo-50/60 border-indigo-200/70' : 'bg-slate-50/80 border-slate-200/70';
                 ?>
-                <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" id="entity-card-<?= (int)$entity['id'] ?>">
+                <div class="bg-white rounded-xl border <?= $cardBorderClass ?> shadow-xs overflow-hidden transition-all" id="entity-card-<?= (int)$entity['id'] ?>">
                     <!-- Card header -->
-                    <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+                    <div class="px-6 py-4 <?= $cardHeaderClass ?> border-b flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3">
                             <span class="color-preview" style="background-color: <?= htmlspecialchars($entity['color'], ENT_QUOTES, 'UTF-8') ?>;" title="Entity visual badge color"></span>
                             <div>
@@ -402,6 +426,15 @@ $entities = ConfigModelManager::getAllEntitiesWithProperties();
                         </table>
                     </div>
                 </div>
+                <?php if ($isLastCoreEntity): ?>
+                    <hr class="my-6 border-t-2 border-slate-300" id="core-entities-divider">
+                    <?php if ($addedCount > 0): ?>
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600" id="added-entities-heading">
+                            <i class="fas fa-cubes text-[11px]"></i>
+                            <span>Added entity types (<?= $addedCount ?>)</span>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
             <?php endforeach; ?>
         <?php endif; ?>
     </div>

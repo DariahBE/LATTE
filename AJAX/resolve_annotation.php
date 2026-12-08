@@ -114,6 +114,30 @@ if ($annoRes->count() > 0) {
   $formattedResponse['annotation']['neoid'] = $egoId;
   $formattedResponse['mode'] = 'controll';
   $formattedResponse['code'] = 1;
+
+  $annoPropsArr = $annoNode['properties']->toArray();
+  if (
+    isset($annoPropsArr['LATTE_SOURCE']) ||
+    isset($annoPropsArr['gptel_reasoning']) ||
+    isset($annoPropsArr['gptel_candidates'])
+  ) {
+    $decodedCands = [];
+    if (!empty($annoPropsArr['gptel_candidates']) && is_string($annoPropsArr['gptel_candidates'])) {
+      $tmpCands = json_decode($annoPropsArr['gptel_candidates'], true);
+      if (is_array($tmpCands)) {
+        $decodedCands = $tmpCands;
+      }
+    }
+    $formattedResponse['gptel'] = [
+      'source' => (string)($annoPropsArr['LATTE_SOURCE'] ?? 'GPTEL_ingest'),
+      'chosen_qid' => (string)($annoPropsArr['gptel_chosen_qid'] ?? ''),
+      'canonical_name' => (string)($annoPropsArr['gptel_canonical_name'] ?? ''),
+      'cluster_id' => isset($annoPropsArr['gptel_cluster_id']) ? (int)$annoPropsArr['gptel_cluster_id'] : null,
+      'reasoning' => (string)($annoPropsArr['gptel_reasoning'] ?? ''),
+      'candidates' => $decodedCands,
+    ];
+  }
+
   echo json_encode($formattedResponse);
   exit();
 }
@@ -208,6 +232,20 @@ try {
         'detected_type' => ['Detected entity type', 'text'],
         'source' => ['Source', 'text']
       ];
+      if (
+        ($matched['source'] ?? '') === 'GPTEL_ingest' ||
+        isset($matched['gptel_reasoning']) ||
+        isset($matched['gptel_candidates'])
+      ) {
+        $formattedResponse['gptel'] = [
+          'source' => (string)($matched['source'] ?? 'GPTEL_ingest'),
+          'chosen_qid' => (string)($matched['gptel_chosen_qid'] ?? 'NIL'),
+          'canonical_name' => (string)($matched['gptel_canonical_name'] ?? ''),
+          'cluster_id' => isset($matched['gptel_cluster_id']) ? (int)$matched['gptel_cluster_id'] : null,
+          'reasoning' => (string)($matched['gptel_reasoning'] ?? ''),
+          'candidates' => is_array($matched['gptel_candidates'] ?? null) ? $matched['gptel_candidates'] : [],
+        ];
+      }
       echo json_encode($formattedResponse);
       exit();
     }

@@ -56,6 +56,7 @@ if (isset($_GET['type'])){
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/CSS/stylePublic.css">
     <?php
       if (defined('ROOT_DIR') && file_exists(ROOT_DIR . '/includes/matomo.inc.php')) {

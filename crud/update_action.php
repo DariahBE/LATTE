@@ -49,7 +49,62 @@ if (empty($rights['edit'])) {
 if(!(array_key_exists($neo_label_constraint, NODEMODEL))){
     die();
 }
-$modelslice = NODEMODEL[$neo_label_constraint]; 
+$modelslice = NODEMODEL[$neo_label_constraint];
+
+// Guard against modifying an existing entity's Wikidata QID when annotations already reference it,
+// or assigning a QID that already exists on another entity node.
+if (!in_array($neo_label_constraint, [TEXNODE, ANNONODE, 'Variant', 'See_Also'], true)) {
+    $annoLabelSafe = preg_replace('/[^a-zA-Z0-9_]/', '', (string)ANNONODE);
+    $stateRes = $client->run(
+        "MATCH (n) WHERE id(n) = \$eid
+         OPTIONAL MATCH (n)<-[:references]-(a:{$annoLabelSafe})
+         RETURN n, count(a) AS anno_cnt LIMIT 1",
+        ['eid' => $neo_id_constraint]
+    );
+    if ($stateRes->count() > 0) {
+        $stateRow = $stateRes->first();
+        $curProps = $stateRow->get('n')['properties']->toArray();
+        $annoCnt = (int)$stateRow->get('anno_cnt');
+
+        foreach ($modelslice as $propKey => $propMeta) {
+            if (strtolower((string)($propMeta[1] ?? '')) !== 'wikidata') {
+                continue;
+            }
+            $oldQid = strtoupper(trim((string)($curProps[$propKey] ?? '')));
+            $newQid = array_key_exists($propKey, $postdata) ? strtoupper(trim((string)$postdata[$propKey])) : $oldQid;
+
+            if ($newQid !== '' && !preg_match('/^Q\d+$/', $newQid)) {
+                http_response_code(400);
+                die(json_encode(['success' => false, 'status' => 'error', 'message' => 'Invalid Wikidata ID format. Must match Q followed by digits (e.g. Q1048).']));
+            }
+            if ($annoCnt > 0 && $oldQid !== '' && $newQid !== $oldQid) {
+                http_response_code(409);
+                die(json_encode([
+                    'success' => false,
+                    'status' => 'error',
+                    'message' => "Cannot change Wikidata QID on an entity referenced by {$annoCnt} annotation(s). Relink individual annotations in the text viewer instead."
+                ]));
+            }
+            if ($newQid !== '' && $newQid !== $oldQid) {
+                $existingQidHits = $node->fetchWikidataFromAnyPossibleEt($newQid);
+                $otherHits = array_filter($existingQidHits, function ($hitId) use ($neo_id_constraint) {
+                    return (int)$hitId !== $neo_id_constraint;
+                });
+                if (!empty($otherHits)) {
+                    http_response_code(409);
+                    die(json_encode([
+                        'success' => false,
+                        'status' => 'error',
+                        'message' => "Wikidata QID {$newQid} is already assigned to another entity. Use Merge entities instead."
+                    ]));
+                }
+            }
+            if (array_key_exists($propKey, $postdata)) {
+                $postdata[$propKey] = $newQid;
+            }
+        }
+    }
+} 
 
 $node->startTransaction(); 
 

@@ -98,6 +98,7 @@ if (!empty($textProperties['latte_suggestions'])) {
     <meta charset="utf-8">
     <meta name="csrf-token" content="<?php echo htmlspecialchars((new CsrfTokenManager())->getToken(), ENT_QUOTES, 'UTF-8'); ?>">
     <title><?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <!-- <script src="/JS/initiate.js"></script>  autoload of language and extractor, don't do this -->
     <script src="/JS/getLang.js"></script>
     <script src="/JS/getEntities.js?v=<?php echo filemtime(__DIR__ . '/JS/getEntities.js'); ?>"></script>

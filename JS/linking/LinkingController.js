@@ -20,7 +20,8 @@
     autoNeoId: 0,
     chosenQID: null,
     dbMatches: [],
-    selectedType: ''
+    selectedType: '',
+    gptel: null
   };
 
   function getTextContentString() {
@@ -373,6 +374,81 @@
     ]);
   }
 
+  function renderGptElProvenanceSection(target) {
+    if (!session.gptel) return;
+    const g = session.gptel;
+    const candidates = Array.isArray(g.candidates) ? g.candidates : [];
+
+    const metaBits = [];
+    if (g.canonical_name) {
+      metaBits.push(`Canonical: ${g.canonical_name}`);
+    }
+    if (g.cluster_id !== null && g.cluster_id !== undefined) {
+      metaBits.push(`Cluster #${g.cluster_id}`);
+    }
+    if (g.chosen_qid) {
+      metaBits.push(`GPT-EL choice: ${g.chosen_qid}`);
+    }
+
+    const section = el('div', { className: 'mb-5 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-3' }, [
+      el('div', { className: 'flex items-center justify-between gap-2' }, [
+        el('h3', { className: 'text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5' }, [
+          el('i', { className: 'fas fa-robot text-amber-600' }),
+          'GPT-EL reasoning and candidates'
+        ]),
+        metaBits.length > 0
+          ? el('span', { className: 'text-[10px] font-mono text-amber-800' }, metaBits.join(' • '))
+          : null
+      ])
+    ]);
+
+    if (g.reasoning) {
+      section.appendChild(el('p', {
+        className: 'text-xs text-slate-700 bg-white/90 border border-amber-100 rounded-lg p-2.5 leading-relaxed max-h-32 overflow-y-auto'
+      }, g.reasoning));
+    }
+
+    if (candidates.length > 0) {
+      const list = el('div', { className: 'space-y-1.5' });
+      candidates.forEach(cand => {
+        const qid = cand.entity_id || '';
+        const title = (cand.label && cand.label !== qid) ? cand.label : qid;
+        const scoreTxt = (typeof cand.match_score === 'number' && cand.match_score > 0)
+          ? `score ${cand.match_score.toFixed(2)}`
+          : '';
+        const rels = Array.isArray(cand.sparql_relations) && cand.sparql_relations.length > 0
+          ? cand.sparql_relations.join('; ')
+          : '';
+        const detailLine = [cand.desc || '', scoreTxt, rels, cand.summary_snippet || ''].filter(Boolean).join(' • ');
+
+        list.appendChild(el('div', {
+          className: 'p-2.5 rounded-lg bg-white border border-amber-200/80 flex items-start justify-between gap-2'
+        }, [
+          el('div', { className: 'min-w-0 flex-1 space-y-0.5' }, [
+            el('div', { className: 'flex items-center gap-1.5 flex-wrap' }, [
+              el('span', { className: 'text-xs font-bold text-slate-900' }, title),
+              el('a', {
+                href: `https://www.wikidata.org/wiki/${encodeURIComponent(qid)}`,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                className: 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:underline'
+              }, qid)
+            ]),
+            detailLine ? el('div', { className: 'text-[11px] text-slate-500 leading-snug' }, detailLine) : null
+          ]),
+          el('button', {
+            type: 'button',
+            className: 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer',
+            onclick: () => LinkingController.onWikidataAccepted(qid)
+          }, 'Accept QID')
+        ]));
+      });
+      section.appendChild(list);
+    }
+
+    target.appendChild(section);
+  }
+
   /**
    * Step 1: DB Variant matches + Wikidata search + "Don't link" (no entity type dropdown yet).
    */
@@ -383,6 +459,7 @@
     target.innerHTML = '';
 
     renderSelectionBanner(target);
+    renderGptElProvenanceSection(target);
 
     // 1. Existing DB matches.
     const dbSection = el('div', { className: 'mb-5 space-y-2' });
@@ -854,6 +931,7 @@
       session.chosenQID = null;
       session.dbMatches = [];
       session.selectedType = '';
+      session.gptel = null;
       syncLegacyGlobals();
     },
 
@@ -873,6 +951,7 @@
       session.autoNeoId = 0;
       session.chosenQID = null;
       session.dbMatches = [];
+      session.gptel = null;
       syncLegacyGlobals();
 
       ensureSlideoverOpen();
@@ -910,6 +989,7 @@
       session.autoNeoId = (data && data.neo_id_of_auto_anno) ? parseInt(data.neo_id_of_auto_anno, 10) : 0;
       session.chosenQID = null;
       session.dbMatches = [];
+      session.gptel = (data && data.gptel) ? data.gptel : null;
       syncLegacyGlobals();
 
       ensureSlideoverOpen();

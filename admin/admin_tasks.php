@@ -46,6 +46,12 @@ $navItems = [
         'active' => strpos($currentScript, 'bulk_text_loader.php') !== false,
     ],
     [
+        'label' => 'GPT-EL bulk import',
+        'icon' => 'fas fa-folder-open',
+        'href' => $adminBase . '/gptel_import.php',
+        'active' => strpos($currentScript, 'gptel_import.php') !== false,
+    ],
+    [
         'label' => 'LATTE queue',
         'icon' => 'fas fa-tasks',
         'href' => $adminBase . '/connector_queue.php',

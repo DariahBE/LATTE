@@ -1,8 +1,11 @@
 var allNodes = [];
 var allEdges = [];
+var allNodeIds = new Set();
+var allEdgeIds = new Set();
 var network = null;
 var optionColorRecovery = {};
 var excludeNodeIdFromNextXHR = [];
+var excludeNodeSet = new Set();
 var hiddenNodeTypes = {};
 var isPhysicsEnabled = true;
 
@@ -610,31 +613,38 @@ function extendGraphOneHop() {
   var textEl = document.getElementById('extend-text');
   var iconEl = document.getElementById('extend-icon');
 
+  var frontierIds = [];
+  for (var x = 0; x < allNodes.length; x++) {
+    if (!excludeNodeSet.has(allNodes[x])) {
+      frontierIds.push(allNodes[x]);
+    }
+  }
+  if (frontierIds.length === 0) {
+    return;
+  }
+
   if (btn) btn.disabled = true;
   if (textEl) textEl.textContent = 'Extending...';
   if (iconEl) iconEl.classList.add('animate-spin');
 
   network.setOptions({ physics: false });
-  var extendReplies = [];
-  for (var x = 0; x < allNodes.length; x++) {
-    if (!excludeNodeIdFromNextXHR.includes(allNodes[x])) {
-      extendReplies.push(requestExtend(allNodes[x], false));
-    }
-  }
 
-  Promise.all(extendReplies)
-    .then(function(results) {
-      results.forEach(function(result) {
-        var dedupData = result[0];
-        if (dedupData && dedupData[0] && dedupData[0].length !== 0) {
-          network.body.data.nodes.update(dedupData[0]);
-        }
-        if (dedupData && dedupData[1] && dedupData[1].length !== 0) {
-          network.body.data.edges.update(dedupData[1]);
-        }
-      });
+  extendBatch(frontierIds)
+    .then(function(data) {
+      var dedupData = preProcess(data['nodes'] || [], data['edges'] || []);
+      seedNewNodePositions(dedupData[0], dedupData[1]);
+      if (dedupData[0].length !== 0) {
+        network.body.data.nodes.update(dedupData[0]);
+      }
+      if (dedupData[1].length !== 0) {
+        network.body.data.edges.update(dedupData[1]);
+      }
       updateCounters();
       updateLegend();
+      if (isPhysicsEnabled && (dedupData[0].length !== 0 || dedupData[1].length !== 0)) {
+        network.setOptions({ physics: true });
+        network.stabilize(80);
+      }
     })
     .catch(function(error) {
       console.error('An error occurred during graph extension:', error);
@@ -647,9 +657,33 @@ function extendGraphOneHop() {
     });
 }
 
+function extendBatch(ids) {
+  ids.forEach(function(id) {
+    if (!excludeNodeSet.has(id)) {
+      excludeNodeSet.add(id);
+      excludeNodeIdFromNextXHR.push(id);
+    }
+  });
+  var basePath = window.BASE_URL || '..';
+  var url = basePath + '/AJAX/browseDataProvider.php';
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: ids })
+  }).then(function(response) {
+    if (!response.ok) {
+      throw new Error('HTTP error ' + response.status);
+    }
+    return response.json();
+  });
+}
+
 function extend(id) {
   return new Promise(function(resolve, reject) {
-    excludeNodeIdFromNextXHR.push(id);
+    if (!excludeNodeSet.has(id)) {
+      excludeNodeSet.add(id);
+      excludeNodeIdFromNextXHR.push(id);
+    }
     var basePath = window.BASE_URL || '..';
     var url = basePath + '/AJAX/browseDataProvider.php?value=' + encodeURIComponent(id);
     fetch(url)
@@ -669,6 +703,37 @@ function extend(id) {
   });
 }
 
+/**
+ * Place newly added nodes on a small ring around their connected existing node
+ * so they do not all spawn stacked at (0, 0) and violently repel each other.
+ */
+function seedNewNodePositions(newNodes, newEdges) {
+  if (!network || !newNodes || newNodes.length === 0) return;
+  var existingPositions = network.getPositions();
+  var anchorByNewId = {};
+
+  for (var i = 0; i < newEdges.length; i++) {
+    var edge = newEdges[i];
+    if (existingPositions[edge.from] && !existingPositions[edge.to] && !anchorByNewId[edge.to]) {
+      anchorByNewId[edge.to] = existingPositions[edge.from];
+    } else if (existingPositions[edge.to] && !existingPositions[edge.from] && !anchorByNewId[edge.from]) {
+      anchorByNewId[edge.from] = existingPositions[edge.to];
+    }
+  }
+
+  var viewCenter = network.getViewPosition ? network.getViewPosition() : { x: 0, y: 0 };
+  var total = newNodes.length;
+  var radius = Math.min(180, Math.max(65, total * 3));
+
+  for (var n = 0; n < total; n++) {
+    var node = newNodes[n];
+    var anchor = anchorByNewId[node.id] || viewCenter;
+    var angle = (2 * Math.PI * n) / Math.max(1, total);
+    node.x = anchor.x + Math.cos(angle) * radius;
+    node.y = anchor.y + Math.sin(angle) * radius;
+  }
+}
+
 function preProcess(newNodes, newEdges) {
   var addTheseNodes = [];
   var addTheseEdges = [];
@@ -676,16 +741,18 @@ function preProcess(newNodes, newEdges) {
     var node = newNodes[n];
     node.shape = 'dot';
     node.color = colorLookup(node.nodetype);
-    if (allNodes.indexOf(node['id']) === -1) {
+    if (!allNodeIds.has(node['id'])) {
       addTheseNodes.push(node);
+      allNodeIds.add(node['id']);
       allNodes.push(node['id']);
     }
   }
   for (var m = 0; m < newEdges.length; m++) {
     var edge = newEdges[m];
     var edgeId = edge['from'] + '_' + edge['to'];
-    if (allEdges.indexOf(edgeId) === -1) {
+    if (!allEdgeIds.has(edgeId)) {
       addTheseEdges.push(edge);
+      allEdgeIds.add(edgeId);
       allEdges.push(edgeId);
     }
   }
@@ -698,11 +765,17 @@ function requestExtend(onId, autocommit) {
   return new Promise(function(resolve, reject) {
     extend(onId).then(function(data) {
       var dedupData = preProcess(data['nodes'] || [], data['edges'] || []);
-      if (dedupData[0].length !== 0 && autocommit) {
-        network.body.data.nodes.update(dedupData[0]);
-      }
-      if (dedupData[1].length !== 0 && autocommit) {
-        network.body.data.edges.update(dedupData[1]);
+      if (autocommit && (dedupData[0].length !== 0 || dedupData[1].length !== 0)) {
+        seedNewNodePositions(dedupData[0], dedupData[1]);
+        if (dedupData[0].length !== 0) {
+          network.body.data.nodes.update(dedupData[0]);
+        }
+        if (dedupData[1].length !== 0) {
+          network.body.data.edges.update(dedupData[1]);
+        }
+        if (isPhysicsEnabled) {
+          network.stabilize(60);
+        }
       }
       updateLegend();
       if (!autocommit) {
@@ -773,16 +846,20 @@ function init(neoIDFromEgo) {
       physics: {
         enabled: true,
         solver: 'barnesHut',
+        maxVelocity: 25,
+        minVelocity: 0.75,
         barnesHut: {
           gravitationalConstant: -2800,
           centralGravity: 0.25,
           springLength: 95,
           springConstant: 0.04,
-          damping: 0.09
+          damping: 0.35
         },
         stabilization: {
-          iterations: 120,
-          updateInterval: 25
+          enabled: true,
+          iterations: 150,
+          updateInterval: 25,
+          fit: true
         }
       }
     };

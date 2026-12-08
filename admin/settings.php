@@ -28,6 +28,8 @@ $tokenManager = new CsrfTokenManager();
 $csrfToken = $tokenManager->getToken();
 
 $settings = ConfigModelManager::getAllSettings();
+$currentLogoUrl = ConfigModelManager::getAppLogoUrl($baseUrl);
+$isCustomLogo = ConfigModelManager::getAppLogoRelativePath() !== 'images/logo.png';
 ?>
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -35,6 +37,7 @@ $settings = ConfigModelManager::getAllSettings();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>System settings - <?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php echo ConfigModelManager::renderSiteIconLink($baseUrl); ?>
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/CSS/stylePublic.css">
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/CSS/overlaystyling.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
@@ -117,6 +120,49 @@ $settings = ConfigModelManager::getAllSettings();
                     <i class="fas fa-save"></i>
                     <span>Save project settings</span>
                 </button>
+            </div>
+
+            <!-- Application logo & site icon -->
+            <div class="mt-6 pt-5 border-t border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center p-2 overflow-hidden">
+                            <img id="appLogoPreview"
+                                 src="<?= htmlspecialchars($currentLogoUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                 alt="App Logo preview"
+                                 class="max-h-full max-w-full object-contain">
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <label class="block text-xs font-semibold text-slate-700" for="app_logo_input">
+                            Application logo &amp; site icon
+                        </label>
+                        <p class="mt-0.5 text-[11px] text-slate-500">
+                            Used in the top navigation bar (<code>App Logo</code>) and as the browser tab icon. Allowed formats: PNG, JPEG, WebP. Maximum file size: 512 KB. Resolution: 16×16 to 512×512 px.
+                        </p>
+                        <div class="mt-2.5 flex flex-wrap items-center gap-2.5">
+                            <input type="file"
+                                   id="app_logo_input"
+                                   accept="image/png,image/jpeg,image/webp"
+                                   class="block text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
+                            <button type="button"
+                                    id="uploadLogoBtn">
+                                    disabled
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs">
+                                <i class="fas fa-upload"></i>
+                                <span>Upload logo</span>
+                            </button>
+                            <button type="button"
+                                    id="resetLogoBtn"
+                                    class="<?= $isCustomLogo ? 'inline-flex' : 'hidden' ?> items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+                                <i class="fas fa-undo"></i>
+                                <span>Reset to default</span>
+                            </button>
+                        </div>
+                        <div id="logoFileMeta" class="hidden mt-1.5 text-[11px] text-slate-500"></div>
+                        <div id="logoStatus" class="hidden mt-2 text-xs font-medium flex items-center gap-1.5" role="status" aria-live="polite"></div>
+                    </div>
+                </div>
             </div>
         </form>
 
@@ -416,6 +462,204 @@ $settings = ConfigModelManager::getAllSettings();
             btn.innerHTML = btn.dataset.originalHtml;
         }
     }
+
+    (function initLogoUploader() {
+        const MAX_LOGO_BYTES = 512 * 1024;
+        const MIN_LOGO_DIM = 16;
+        const MAX_LOGO_DIM = 512;
+        const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+        const input = document.getElementById('app_logo_input');
+        const uploadBtn = document.getElementById('uploadLogoBtn');
+        const resetBtn = document.getElementById('resetLogoBtn');
+        const preview = document.getElementById('appLogoPreview');
+        const metaEl = document.getElementById('logoFileMeta');
+        const statusEl = document.getElementById('logoStatus');
+        const csrfToken = <?= json_encode($csrfToken) ?>;
+        let savedLogoUrl = <?= json_encode($currentLogoUrl) ?>;
+        let validatedFile = null;
+        let previewObjectUrl = null;
+
+        if (!input || !uploadBtn || !resetBtn) return;
+
+        function setLogoStatus(message, isError = false) {
+            if (!message) {
+                statusEl.classList.add('hidden');
+                return;
+            }
+            statusEl.className = `mt-2 text-xs font-medium flex items-center gap-1.5 ${
+                isError ? 'text-rose-700' : 'text-emerald-700'
+            }`;
+            statusEl.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i><span></span>`;
+            statusEl.querySelector('span').textContent = message;
+        }
+
+        function revokePreviewUrl() {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+        }
+
+        function resetPendingSelection(keepStatus = false) {
+            validatedFile = null;
+            uploadBtn.disabled = true;
+            metaEl.classList.add('hidden');
+            metaEl.textContent = '';
+            revokePreviewUrl();
+            preview.src = savedLogoUrl;
+            if (!keepStatus) {
+                setLogoStatus('');
+            }
+        }
+
+        function applyUpdatedLogo(newUrl, isCustom) {
+            savedLogoUrl = newUrl;
+            preview.src = newUrl;
+            const navLogo = document.querySelector('nav img[alt="App Logo"]');
+            if (navLogo) {
+                navLogo.src = newUrl;
+            }
+            let iconLink = document.querySelector('link[rel="icon"]');
+            if (!iconLink) {
+                iconLink = document.createElement('link');
+                iconLink.rel = 'icon';
+                document.head.appendChild(iconLink);
+            }
+            iconLink.href = newUrl;
+
+            if (isCustom) {
+                resetBtn.classList.remove('hidden');
+                resetBtn.classList.add('inline-flex');
+            } else {
+                resetBtn.classList.add('hidden');
+                resetBtn.classList.remove('inline-flex');
+            }
+        }
+
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            resetPendingSelection(false);
+            if (!file) return;
+
+            if (!ALLOWED_TYPES.has(file.type)) {
+                input.value = '';
+                setLogoStatus('Unsupported file format. Please choose a PNG, JPEG, or WebP image.', true);
+                return;
+            }
+
+            if (file.size <= 0 || file.size > MAX_LOGO_BYTES) {
+                const kb = (file.size / 1024).toFixed(1);
+                input.value = '';
+                setLogoStatus(`File size (${kb} KB) exceeds the 512 KB maximum.`, true);
+                return;
+            }
+
+            const objUrl = URL.createObjectURL(file);
+            previewObjectUrl = objUrl;
+            const probe = new Image();
+
+            probe.onload = () => {
+                const w = probe.naturalWidth;
+                const h = probe.naturalHeight;
+                if (w < MIN_LOGO_DIM || h < MIN_LOGO_DIM) {
+                    input.value = '';
+                    resetPendingSelection(true);
+                    setLogoStatus(`Image resolution (${w}×${h} px) is too small. Minimum is ${MIN_LOGO_DIM}×${MIN_LOGO_DIM} px.`, true);
+                    return;
+                }
+                if (w > MAX_LOGO_DIM || h > MAX_LOGO_DIM) {
+                    input.value = '';
+                    resetPendingSelection(true);
+                    setLogoStatus(`Image resolution (${w}×${h} px) exceeds the ${MAX_LOGO_DIM}×${MAX_LOGO_DIM} px maximum.`, true);
+                    return;
+                }
+
+                validatedFile = file;
+                preview.src = objUrl;
+                const kb = (file.size / 1024).toFixed(1);
+                metaEl.textContent = `Ready to upload: ${w}×${h} px · ${kb} KB`;
+                metaEl.classList.remove('hidden');
+                uploadBtn.disabled = false;
+            };
+
+            probe.onerror = () => {
+                input.value = '';
+                resetPendingSelection(true);
+                setLogoStatus('Could not read image dimensions. Please select a valid image file.', true);
+            };
+
+            probe.src = objUrl;
+        });
+
+        uploadBtn.addEventListener('click', async () => {
+            if (!validatedFile) return;
+            const originalHtml = uploadBtn.innerHTML;
+            uploadBtn.disabled = true;
+            resetBtn.disabled = true;
+            uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Uploading...</span>';
+            setLogoStatus('');
+
+            const formData = new FormData();
+            formData.append('token', csrfToken);
+            formData.append('action', 'upload_logo');
+            formData.append('app_logo', validatedFile);
+
+            try {
+                const resp = await fetch(AJAX_URL, { method: 'POST', body: formData });
+                const data = await resp.json();
+                if (resp.ok && data.status === 'success') {
+                    input.value = '';
+                    revokePreviewUrl();
+                    validatedFile = null;
+                    metaEl.classList.add('hidden');
+                    applyUpdatedLogo(data.logo_url, Boolean(data.is_custom));
+                    setLogoStatus(data.message || 'Application logo updated.');
+                } else {
+                    setLogoStatus(data.message || 'Failed to upload logo.', true);
+                }
+            } catch (err) {
+                setLogoStatus('Server request error while uploading logo.', true);
+            } finally {
+                uploadBtn.innerHTML = originalHtml;
+                uploadBtn.disabled = !validatedFile;
+                resetBtn.disabled = false;
+            }
+        });
+
+        resetBtn.addEventListener('click', async () => {
+            const originalHtml = resetBtn.innerHTML;
+            resetBtn.disabled = true;
+            uploadBtn.disabled = true;
+            resetBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Resetting...</span>';
+            setLogoStatus('');
+
+            const formData = new FormData();
+            formData.append('token', csrfToken);
+            formData.append('action', 'reset_logo');
+
+            try {
+                const resp = await fetch(AJAX_URL, { method: 'POST', body: formData });
+                const data = await resp.json();
+                if (resp.ok && data.status === 'success') {
+                    input.value = '';
+                    revokePreviewUrl();
+                    validatedFile = null;
+                    metaEl.classList.add('hidden');
+                    applyUpdatedLogo(data.logo_url, false);
+                    setLogoStatus(data.message || 'Application logo reset to default.');
+                } else {
+                    setLogoStatus(data.message || 'Failed to reset logo.', true);
+                }
+            } catch (err) {
+                setLogoStatus('Server request error while resetting logo.', true);
+            } finally {
+                resetBtn.innerHTML = originalHtml;
+                resetBtn.disabled = false;
+                uploadBtn.disabled = !validatedFile;
+            }
+        });
+    })();
 </script>
 </body>
 </html>

@@ -4,12 +4,13 @@
     function __construct($admin=False){
     $base = defined('BASE_URL') ? BASE_URL : '';
     $userpageHref = !empty($_SESSION['userid']) ? $base.'/user/mypage.php' : $base.'/user/login.php';
+    $logoUrl = class_exists('ConfigModelManager') ? ConfigModelManager::getAppLogoUrl($base) : $base.'/images/logo.png';
     $this->nav = '
 <nav class="fixed w-full bg-gray-50 dark:bg-gray-700 z-50">
   <div class="flex flex-wrap">
     <div class="justify-between items-center mx-auto max-w-screen-xl px-4 md:px-6 py-2.5">
       <a href="'.$base.'/" class="flex items-center">
-        <img src="'.$base.'/images/logo.png" class="h-6 mr-3 sm:h-9" alt="App Logo" />
+        <img src="'.htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8').'" class="h-6 mr-3 sm:h-9 w-auto object-contain" alt="App Logo" />
         <span class="self-center text-xl font-semibold whitespace-nowrap dark:text-white">'.PROJECTNAME.'</span>
       </a>
     </div>

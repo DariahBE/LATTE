@@ -62,6 +62,19 @@ if($requestedNodeLabel === ANNONODE){
   unset($model[ANNOSTOP]);
 }
 
+// Check if this entity already has linked annotations so Wikidata QIDs stay immutable.
+$linkedAnnoCount = 0;
+if ($model !== false && !in_array($requestedNodeLabel, [TEXNODE, ANNONODE, 'Variant', 'See_Also'], true)) {
+  $annoLabelSafe = preg_replace('/[^a-zA-Z0-9_]/', '', (string)ANNONODE);
+  $cntRes = $client->run(
+    "MATCH (e)<-[:references]-(a:{$annoLabelSafe}) WHERE id(e) = \$eid RETURN count(a) AS cnt",
+    ['eid' => $id]
+  );
+  if ($cntRes->count() > 0) {
+    $linkedAnnoCount = (int)$cntRes->first()->get('cnt');
+  }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -69,6 +82,7 @@ if($requestedNodeLabel === ANNONODE){
   <head>
     <meta charset="utf-8">
     <title><?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/CSS/stylePublic.css">
     <script src="<?php echo BASE_URL; ?>/JS/jquery-3.6.0.min.js"></script>
     <script src="<?php echo BASE_URL; ?>/JS/validation.js"></script>
@@ -97,11 +111,17 @@ if($requestedNodeLabel === ANNONODE){
           <h2 class='w-full'>Update node properties</h2>
           <h3 class='w-full'>Type: <?php echo htmlspecialchars((string)$requestedNodeLabel, ENT_QUOTES, 'UTF-8'); ?></h3>
         </div>
+        <?php if ($linkedAnnoCount > 0): ?>
+          <div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            <strong>Wikidata QID locked:</strong> This entity is already referenced by <?php echo (int)$linkedAnnoCount; ?> annotation(s). Changing its QID is disabled to protect linked texts. To fix an individual mention, relink that annotation from the text viewer, or use <a href="<?php echo BASE_URL; ?>/merge_entities.php" class="underline font-semibold">Merge entities</a>.
+          </div>
+        <?php endif; ?>
           <?php
             $form = new FormGenerator('update_action.php');
             $form->setHTMLID('updateform');
             $form->setNodeType($requestedNodeLabel);
               //var_dump($requestedNode);
+            $lockedWdFields = [];
             foreach($model as $key => $value){
               //key = name used in NEO4J
               //value = properties of the KEY: 
@@ -112,6 +132,9 @@ if($requestedNodeLabel === ANNONODE){
                 //if the node doesn't have the key property; set the value to null. 
                 $dbvalue = null; 
               }
+              if ($linkedAnnoCount > 0 && strtolower((string)($value[1] ?? '')) === 'wikidata' && !empty($dbvalue)) {
+                $lockedWdFields[] = $key;
+              }
               $form->add_element($key, $value, $dbvalue, $border='border-solid border-2 border-grey rounded-md', $fill = 'bg-white-200'); 
             }
             $form->generateHiddenToken('csrf_token', $token);
@@ -119,6 +142,23 @@ if($requestedNodeLabel === ANNONODE){
             $form->addSubmitButton($submitID='custom_submit'); 
             echo $form->renderForm();
           ?>
+          <?php if (!empty($lockedWdFields)): ?>
+          <script>
+            (function() {
+              const locked = <?php echo json_encode($lockedWdFields); ?>;
+              const form = document.getElementById('updateform');
+              if (!form) return;
+              locked.forEach(name => {
+                const inp = form.querySelector(`[name="${name}"]`);
+                if (inp) {
+                  inp.readOnly = true;
+                  inp.classList.add('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+                  inp.title = 'Locked because this entity already has linked annotations.';
+                }
+              });
+            })();
+          </script>
+          <?php endif; ?>
       </div>
 
 

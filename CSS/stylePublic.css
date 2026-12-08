@@ -449,17 +449,17 @@ Ensure the default browser behavior of the `hidden` attribute.
   top: 0px;
   bottom: 0px;
 }
-.top-0 {
-  top: 0px;
-}
 .left-0 {
   left: 0px;
 }
-.top-full {
-  top: 100%;
-}
 .right-0 {
   right: 0px;
+}
+.top-0 {
+  top: 0px;
+}
+.top-full {
+  top: 100%;
 }
 .top-24 {
   top: 6rem;
@@ -505,6 +505,9 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .z-50 {
   z-index: 50;
+}
+.z-20 {
+  z-index: 20;
 }
 .z-40 {
   z-index: 40;
@@ -552,6 +555,10 @@ Ensure the default browser behavior of the `hidden` attribute.
 .my-8 {
   margin-top: 2rem;
   margin-bottom: 2rem;
+}
+.my-6 {
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 .mx-1 {
   margin-left: 0.25rem;
@@ -619,6 +626,9 @@ Ensure the default browser behavior of the `hidden` attribute.
 .mb-10 {
   margin-bottom: 2.5rem;
 }
+.mb-1\.5 {
+  margin-bottom: 0.375rem;
+}
 .mb-3 {
   margin-bottom: 0.75rem;
 }
@@ -630,9 +640,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .mt-5 {
   margin-top: 1.25rem;
-}
-.mb-1\.5 {
-  margin-bottom: 0.375rem;
 }
 .mt-4 {
   margin-top: 1rem;
@@ -727,11 +734,11 @@ Ensure the default browser behavior of the `hidden` attribute.
 .h-11 {
   height: 2.75rem;
 }
-.h-8 {
-  height: 2rem;
-}
 .h-4 {
   height: 1rem;
+}
+.h-8 {
+  height: 2rem;
 }
 .h-3 {
   height: 0.75rem;
@@ -769,11 +776,17 @@ Ensure the default browser behavior of the `hidden` attribute.
 .max-h-52 {
   max-height: 13rem;
 }
+.max-h-60 {
+  max-height: 15rem;
+}
 .max-h-\[420px\] {
   max-height: 420px;
 }
 .max-h-48 {
   max-height: 12rem;
+}
+.max-h-full {
+  max-height: 100%;
 }
 .max-h-\[calc\(100\%-5\.5rem\)\] {
   max-height: calc(100% - 5.5rem);
@@ -855,6 +868,9 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .w-16 {
   width: 4rem;
+}
+.w-auto {
+  width: auto;
 }
 .w-6 {
   width: 1.5rem;
@@ -1086,14 +1102,14 @@ Ensure the default browser behavior of the `hidden` attribute.
 .gap-8 {
   gap: 2rem;
 }
+.gap-5 {
+  gap: 1.25rem;
+}
 .gap-2\.5 {
   gap: 0.625rem;
 }
 .gap-6 {
   gap: 1.5rem;
-}
-.gap-5 {
-  gap: 1.25rem;
 }
 .gap-3\.5 {
   gap: 0.875rem;
@@ -1238,14 +1254,17 @@ Ensure the default browser behavior of the `hidden` attribute.
 .border-t {
   border-top-width: 1px;
 }
-.border-b-2 {
-  border-bottom-width: 2px;
-}
 .border-l-2 {
   border-left-width: 2px;
 }
+.border-b-2 {
+  border-bottom-width: 2px;
+}
 .border-r-2 {
   border-right-width: 2px;
+}
+.border-t-2 {
+  border-top-width: 2px;
 }
 .border-r {
   border-right-width: 1px;
@@ -1289,6 +1308,12 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .border-slate-200\/80 {
   border-color: rgb(226 232 240 / 0.8);
+}
+.border-indigo-200\/80 {
+  border-color: rgb(199 210 254 / 0.8);
+}
+.border-amber-200\/80 {
+  border-color: rgb(253 230 138 / 0.8);
 }
 .border-teal-200 {
   --tw-border-opacity: 1;
@@ -1338,6 +1363,12 @@ Ensure the default browser behavior of the `hidden` attribute.
   --tw-border-opacity: 1;
   border-color: rgb(252 211 77 / var(--tw-border-opacity));
 }
+.border-indigo-200\/90 {
+  border-color: rgb(199 210 254 / 0.9);
+}
+.border-indigo-200\/70 {
+  border-color: rgb(199 210 254 / 0.7);
+}
 .border-slate-200\/70 {
   border-color: rgb(226 232 240 / 0.7);
 }
@@ -1354,9 +1385,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 .border-red-200 {
   --tw-border-opacity: 1;
   border-color: rgb(254 202 202 / var(--tw-border-opacity));
-}
-.border-amber-200\/80 {
-  border-color: rgb(253 230 138 / 0.8);
 }
 .border-red-200\/80 {
   border-color: rgb(254 202 202 / 0.8);
@@ -1379,9 +1407,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 .border-indigo-500 {
   --tw-border-opacity: 1;
   border-color: rgb(99 102 241 / var(--tw-border-opacity));
-}
-.border-indigo-200\/70 {
-  border-color: rgb(199 210 254 / 0.7);
 }
 .border-t-indigo-600 {
   --tw-border-opacity: 1;
@@ -1449,6 +1474,18 @@ Ensure the default browser behavior of the `hidden` attribute.
   --tw-bg-opacity: 1;
   background-color: rgb(225 29 72 / var(--tw-bg-opacity));
 }
+.bg-amber-100 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(254 243 199 / var(--tw-bg-opacity));
+}
+.bg-emerald-600 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(5 150 105 / var(--tw-bg-opacity));
+}
+.bg-indigo-100 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(224 231 255 / var(--tw-bg-opacity));
+}
 .bg-teal-50 {
   --tw-bg-opacity: 1;
   background-color: rgb(240 253 250 / var(--tw-bg-opacity));
@@ -1467,17 +1504,9 @@ Ensure the default browser behavior of the `hidden` attribute.
 .bg-slate-50\/60 {
   background-color: rgb(248 250 252 / 0.6);
 }
-.bg-amber-100 {
-  --tw-bg-opacity: 1;
-  background-color: rgb(254 243 199 / var(--tw-bg-opacity));
-}
 .bg-emerald-100 {
   --tw-bg-opacity: 1;
   background-color: rgb(209 250 229 / var(--tw-bg-opacity));
-}
-.bg-indigo-100 {
-  --tw-bg-opacity: 1;
-  background-color: rgb(224 231 255 / var(--tw-bg-opacity));
 }
 .bg-rose-100 {
   --tw-bg-opacity: 1;
@@ -1493,10 +1522,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 .bg-slate-400 {
   --tw-bg-opacity: 1;
   background-color: rgb(148 163 184 / var(--tw-bg-opacity));
-}
-.bg-emerald-600 {
-  --tw-bg-opacity: 1;
-  background-color: rgb(5 150 105 / var(--tw-bg-opacity));
 }
 .bg-amber-600 {
   --tw-bg-opacity: 1;
@@ -1518,6 +1543,9 @@ Ensure the default browser behavior of the `hidden` attribute.
 .bg-emerald-200 {
   --tw-bg-opacity: 1;
   background-color: rgb(167 243 208 / var(--tw-bg-opacity));
+}
+.bg-indigo-50\/60 {
+  background-color: rgb(238 242 255 / 0.6);
 }
 .bg-slate-50\/80 {
   background-color: rgb(248 250 252 / 0.8);
@@ -1748,6 +1776,14 @@ Ensure the default browser behavior of the `hidden` attribute.
   padding-top: 1.5rem;
   padding-bottom: 1.5rem;
 }
+.px-0\.5 {
+  padding-left: 0.125rem;
+  padding-right: 0.125rem;
+}
+.px-0 {
+  padding-left: 0px;
+  padding-right: 0px;
+}
 .px-1\.5 {
   padding-left: 0.375rem;
   padding-right: 0.375rem;
@@ -1783,6 +1819,12 @@ Ensure the default browser behavior of the `hidden` attribute.
 .pt-1 {
   padding-top: 0.25rem;
 }
+.pt-4 {
+  padding-top: 1rem;
+}
+.pl-3 {
+  padding-left: 0.75rem;
+}
 .pt-5 {
   padding-top: 1.25rem;
 }
@@ -1791,9 +1833,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .pb-2 {
   padding-bottom: 0.5rem;
-}
-.pt-4 {
-  padding-top: 1rem;
 }
 .pt-1\.5 {
   padding-top: 0.375rem;
@@ -1839,9 +1878,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 }
 .pl-2\.5 {
   padding-left: 0.625rem;
-}
-.pl-3 {
-  padding-left: 0.75rem;
 }
 .pl-9 {
   padding-left: 2.25rem;
@@ -2038,6 +2074,10 @@ Ensure the default browser behavior of the `hidden` attribute.
   --tw-text-opacity: 1;
   color: rgb(49 46 129 / var(--tw-text-opacity));
 }
+.text-amber-700 {
+  --tw-text-opacity: 1;
+  color: rgb(180 83 9 / var(--tw-text-opacity));
+}
 .text-teal-700 {
   --tw-text-opacity: 1;
   color: rgb(15 118 110 / var(--tw-text-opacity));
@@ -2045,10 +2085,6 @@ Ensure the default browser behavior of the `hidden` attribute.
 .text-purple-700 {
   --tw-text-opacity: 1;
   color: rgb(126 34 206 / var(--tw-text-opacity));
-}
-.text-amber-700 {
-  --tw-text-opacity: 1;
-  color: rgb(180 83 9 / var(--tw-text-opacity));
 }
 .text-blue-700 {
   --tw-text-opacity: 1;
@@ -2190,6 +2226,11 @@ Ensure the default browser behavior of the `hidden` attribute.
 .shadow-xl {
   --tw-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --tw-shadow-colored: 0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+.shadow-lg {
+  --tw-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 .shadow-2xl {
@@ -2431,6 +2472,108 @@ hr.vertical{
   
 */
 
+.file\:mr-3::-webkit-file-upload-button {
+  margin-right: 0.75rem;
+}
+
+.file\:mr-3::file-selector-button {
+  margin-right: 0.75rem;
+}
+
+.file\:rounded-lg::-webkit-file-upload-button {
+  border-radius: 0.5rem;
+}
+
+.file\:rounded-lg::file-selector-button {
+  border-radius: 0.5rem;
+}
+
+.file\:border::-webkit-file-upload-button {
+  border-width: 1px;
+}
+
+.file\:border::file-selector-button {
+  border-width: 1px;
+}
+
+.file\:border-slate-300::-webkit-file-upload-button {
+  --tw-border-opacity: 1;
+  border-color: rgb(203 213 225 / var(--tw-border-opacity));
+}
+
+.file\:border-slate-300::file-selector-button {
+  --tw-border-opacity: 1;
+  border-color: rgb(203 213 225 / var(--tw-border-opacity));
+}
+
+.file\:bg-slate-50::-webkit-file-upload-button {
+  --tw-bg-opacity: 1;
+  background-color: rgb(248 250 252 / var(--tw-bg-opacity));
+}
+
+.file\:bg-slate-50::file-selector-button {
+  --tw-bg-opacity: 1;
+  background-color: rgb(248 250 252 / var(--tw-bg-opacity));
+}
+
+.file\:py-1\.5::-webkit-file-upload-button {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+.file\:py-1\.5::file-selector-button {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+.file\:px-3::-webkit-file-upload-button {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+.file\:px-3::file-selector-button {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+.file\:py-1::-webkit-file-upload-button {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.file\:py-1::file-selector-button {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.file\:text-xs::-webkit-file-upload-button {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.file\:text-xs::file-selector-button {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.file\:font-semibold::-webkit-file-upload-button {
+  font-weight: 600;
+}
+
+.file\:font-semibold::file-selector-button {
+  font-weight: 600;
+}
+
+.file\:text-slate-700::-webkit-file-upload-button {
+  --tw-text-opacity: 1;
+  color: rgb(51 65 85 / var(--tw-text-opacity));
+}
+
+.file\:text-slate-700::file-selector-button {
+  --tw-text-opacity: 1;
+  color: rgb(51 65 85 / var(--tw-text-opacity));
+}
+
 .placeholder\:text-slate-400::-moz-placeholder {
   --tw-text-opacity: 1;
   color: rgb(148 163 184 / var(--tw-text-opacity));
@@ -2538,6 +2681,11 @@ hr.vertical{
   background-color: rgb(190 18 60 / var(--tw-bg-opacity));
 }
 
+.hover\:bg-emerald-700:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(4 120 87 / var(--tw-bg-opacity));
+}
+
 .hover\:bg-slate-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(241 245 249 / var(--tw-bg-opacity));
@@ -2579,11 +2727,6 @@ hr.vertical{
 .hover\:bg-rose-50:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(255 241 242 / var(--tw-bg-opacity));
-}
-
-.hover\:bg-emerald-700:hover {
-  --tw-bg-opacity: 1;
-  background-color: rgb(4 120 87 / var(--tw-bg-opacity));
 }
 
 .hover\:bg-amber-700:hover {
@@ -2704,6 +2847,16 @@ hr.vertical{
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
+.hover\:file\:bg-slate-100::-webkit-file-upload-button:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(241 245 249 / var(--tw-bg-opacity));
+}
+
+.hover\:file\:bg-slate-100::file-selector-button:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(241 245 249 / var(--tw-bg-opacity));
+}
+
 .focus\:border-indigo-500:focus {
   --tw-border-opacity: 1;
   border-color: rgb(99 102 241 / var(--tw-border-opacity));
@@ -2790,12 +2943,12 @@ hr.vertical{
   color: rgb(100 116 139 / var(--tw-text-opacity));
 }
 
-.disabled\:opacity-50:disabled {
-  opacity: 0.5;
-}
-
 .disabled\:opacity-40:disabled {
   opacity: 0.4;
+}
+
+.disabled\:opacity-50:disabled {
+  opacity: 0.5;
 }
 
 .disabled\:opacity-60:disabled {
@@ -2853,11 +3006,11 @@ hr.vertical{
 }
 
 @media (min-width: 640px) {
-  .sm\:col-span-2 {
-    grid-column: span 2 / span 2;
-  }
   .sm\:col-span-3 {
     grid-column: span 3 / span 3;
+  }
+  .sm\:col-span-2 {
+    grid-column: span 2 / span 2;
   }
   .sm\:my-8 {
     margin-top: 2rem;
@@ -2905,11 +3058,20 @@ hr.vertical{
   .sm\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .sm\:grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sm\:grid-cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
   .sm\:grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sm\:flex-row {
     flex-direction: row;
+  }
+  .sm\:items-start {
+    align-items: flex-start;
   }
   .sm\:items-center {
     align-items: center;

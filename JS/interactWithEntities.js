@@ -420,7 +420,10 @@ function showdata(data) {
     });
     //etType.appendChild(etTypeText);
     annotationTarget.appendChild(etType);
-    annotationTarget.appendChild(etpropdiv); 
+    annotationTarget.appendChild(etpropdiv);
+    if (data.gptel) {
+      annotationTarget.appendChild(createGptElInspectorBlock(data));
+    }
     let neoid = data['entity'][0]['neoID'];
     checklogin()
     .then(valid => {
@@ -777,7 +780,21 @@ function loadAnnotationData(annotationID = false) {
           }
 
           if (sugStart >= 0 && sugStop >= sugStart && snippet.trim() !== '') {
-            window.LinkingController.openForAutomaticSuggestion({}, sugStart, sugStop, snippet, annotationID, detectedType);
+            let fallbackPayload = {};
+            if (Array.isArray(window.automatic_annotations)) {
+              const m = window.automatic_annotations.find(a => (a.annotation || a.id) === annotationID);
+              if (m && (m.source === 'GPTEL_ingest' || m.gptel_reasoning || m.gptel_candidates)) {
+                fallbackPayload.gptel = {
+                  source: m.source || 'GPTEL_ingest',
+                  chosen_qid: m.gptel_chosen_qid || 'NIL',
+                  canonical_name: m.gptel_canonical_name || '',
+                  cluster_id: (m.gptel_cluster_id !== undefined) ? m.gptel_cluster_id : null,
+                  reasoning: m.gptel_reasoning || '',
+                  candidates: Array.isArray(m.gptel_candidates) ? m.gptel_candidates : []
+                };
+              }
+            }
+            window.LinkingController.openForAutomaticSuggestion(fallbackPayload, sugStart, sugStop, snippet, annotationID, detectedType);
             return;
           }
         }
@@ -819,6 +836,277 @@ function addInteractionToEntities() {
 }
 
 
+
+function refreshTextHighlightsFromState() {
+  const container = document.getElementById('textcontent');
+  if (container) {
+    container.querySelectorAll('.ltr.linked').forEach(sp => {
+      sp.className = 'ltr';
+      sp.removeAttribute('data-annotation');
+      sp.removeAttribute('data-annotation-count');
+    });
+  }
+  if (typeof visualizeStoredAnnotations === 'function') {
+    visualizeStoredAnnotations();
+  }
+}
+
+function createGptElInspectorBlock(data) {
+  const gptel = data.gptel || {};
+  const annoNeoId = data.annotation && data.annotation.neoid ? parseInt(data.annotation.neoid, 10) : 0;
+  const canEdit = (typeof window.userHasEditRights !== 'undefined' && window.userHasEditRights);
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+  // Determine current entity QID from entity properties if present.
+  let currentQid = gptel.chosen_qid || '';
+  const entProps = (data.entity && data.entity[0] && data.entity[0].properties) ? data.entity[0].properties : {};
+  const entFields = data.entityFields || {};
+  Object.keys(entProps).forEach(k => {
+    if (entFields[k] && entFields[k][1] === 'wikidata' && entProps[k] && entProps[k][1]) {
+      currentQid = String(entProps[k][1]).trim();
+    }
+  });
+
+  const box = document.createElement('div');
+  box.className = 'mt-4 mb-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-3';
+
+  const header = document.createElement('div');
+  header.className = 'flex flex-wrap items-center justify-between gap-2';
+  const title = document.createElement('h4');
+  title.className = 'text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5';
+  title.innerHTML = '<i class="fas fa-robot text-amber-600"></i><span>GPT-EL reasoning and alternatives</span>';
+  header.appendChild(title);
+
+  const metaParts = [];
+  if (gptel.canonical_name) metaParts.push('Canonical: ' + gptel.canonical_name);
+  if (gptel.cluster_id !== null && gptel.cluster_id !== undefined) metaParts.push('Cluster #' + gptel.cluster_id);
+  if (metaParts.length > 0) {
+    const metaSpan = document.createElement('span');
+    metaSpan.className = 'text-[10px] font-mono text-amber-800';
+    metaSpan.textContent = metaParts.join(' • ');
+    header.appendChild(metaSpan);
+  }
+  box.appendChild(header);
+
+  if (gptel.reasoning) {
+    const reasonEl = document.createElement('p');
+    reasonEl.className = 'text-xs text-slate-700 bg-white/90 border border-amber-100 rounded-lg p-2.5 leading-relaxed max-h-32 overflow-y-auto';
+    reasonEl.textContent = gptel.reasoning;
+    box.appendChild(reasonEl);
+  }
+
+  let propagateCheckbox = null;
+  if (canEdit && gptel.cluster_id !== null && gptel.cluster_id !== undefined) {
+    const propLabel = document.createElement('label');
+    propLabel.className = 'flex items-center gap-2 text-[11px] font-medium text-slate-700 cursor-pointer';
+    propagateCheckbox = document.createElement('input');
+    propagateCheckbox.type = 'checkbox';
+    propagateCheckbox.checked = true;
+    propagateCheckbox.className = 'rounded border-slate-300 text-indigo-600 focus:ring-indigo-500';
+    propLabel.appendChild(propagateCheckbox);
+    propLabel.appendChild(document.createTextNode(`Apply QID switch to all mentions in cluster #${gptel.cluster_id} in this text`));
+    box.appendChild(propLabel);
+  }
+
+  const candidates = Array.isArray(gptel.candidates) ? gptel.candidates : [];
+  if (candidates.length > 0) {
+    const candList = document.createElement('div');
+    candList.className = 'space-y-1.5';
+
+    candidates.forEach(cand => {
+      const qid = String(cand.entity_id || '').trim();
+      const isActive = (currentQid && qid === currentQid);
+      const row = document.createElement('div');
+      row.className = 'p-2.5 rounded-lg bg-white border ' + (isActive ? 'border-emerald-300' : 'border-amber-200/80') + ' flex items-start justify-between gap-2';
+
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'min-w-0 flex-1 space-y-0.5';
+
+      const topLine = document.createElement('div');
+      topLine.className = 'flex items-center gap-1.5 flex-wrap';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'text-xs font-bold text-slate-900';
+      nameSpan.textContent = (cand.label && cand.label !== qid) ? cand.label : qid;
+      topLine.appendChild(nameSpan);
+
+      const qLink = document.createElement('a');
+      qLink.href = 'https://www.wikidata.org/wiki/' + encodeURIComponent(qid);
+      qLink.target = '_blank';
+      qLink.rel = 'noopener noreferrer';
+      qLink.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:underline';
+      qLink.textContent = qid;
+      topLine.appendChild(qLink);
+
+      if (isActive) {
+        const activeBadge = document.createElement('span');
+        activeBadge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
+        activeBadge.textContent = 'Active';
+        topLine.appendChild(activeBadge);
+      }
+      infoDiv.appendChild(topLine);
+
+      const detailParts = [cand.desc || ''];
+      if (typeof cand.match_score === 'number' && cand.match_score > 0) {
+        detailParts.push('score ' + cand.match_score.toFixed(2));
+      }
+      if (Array.isArray(cand.sparql_relations) && cand.sparql_relations.length > 0) {
+        detailParts.push(cand.sparql_relations.join('; '));
+      }
+      if (cand.summary_snippet) {
+        detailParts.push(cand.summary_snippet);
+      }
+      const detailTxt = detailParts.filter(Boolean).join(' • ');
+      if (detailTxt) {
+        const dEl = document.createElement('div');
+        dEl.className = 'text-[11px] text-slate-500 leading-snug';
+        dEl.textContent = detailTxt;
+        infoDiv.appendChild(dEl);
+      }
+
+      row.appendChild(infoDiv);
+
+      if (canEdit && annoNeoId > 0 && !isActive && /^Q\d+$/.test(qid)) {
+        const switchBtn = document.createElement('button');
+        switchBtn.type = 'button';
+        switchBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer';
+        switchBtn.textContent = 'Switch to QID';
+        switchBtn.addEventListener('click', async () => {
+          switchBtn.disabled = true;
+          switchBtn.textContent = 'Switching...';
+          try {
+            const fd = new FormData();
+            fd.append('action', 'switch_qid');
+            fd.append('annotation_neoid', String(annoNeoId));
+            fd.append('target_qid', qid);
+            fd.append('target_label', (cand.label && cand.label !== qid) ? cand.label : '');
+            fd.append('propagate_cluster', (propagateCheckbox && propagateCheckbox.checked) ? 'true' : 'false');
+            fd.append('csrf_token', csrfToken);
+
+            const res = await fetch('/AJAX/relink_annotation.php', { method: 'POST', body: fd });
+            const out = await res.json();
+            if (!res.ok || !out.success) {
+              throw new Error(out.error || 'Failed to switch QID.');
+            }
+            if (window.storedAnnotations && window.storedAnnotations.relations && Array.isArray(out.updated_annotations)) {
+              out.updated_annotations.forEach(ua => {
+                if (ua.uuid && window.storedAnnotations.relations[ua.uuid]) {
+                  window.storedAnnotations.relations[ua.uuid].type = out.target_entity_type;
+                }
+              });
+            }
+            refreshTextHighlightsFromState();
+            if (typeof showToast === 'function') {
+              showToast(`Switched annotation to ${qid}.`, 'success');
+            }
+            const firstUuid = out.updated_annotations && out.updated_annotations[0] ? out.updated_annotations[0].uuid : null;
+            if (firstUuid) {
+              loadAnnotationData(firstUuid);
+            }
+          } catch (err) {
+            switchBtn.disabled = false;
+            switchBtn.textContent = 'Switch to QID';
+            if (typeof showToast === 'function') {
+              showToast(err.message || 'Switch failed.', 'error');
+            }
+          }
+        });
+        row.appendChild(switchBtn);
+      }
+
+      candList.appendChild(row);
+    });
+
+    box.appendChild(candList);
+  }
+
+  if (canEdit && annoNeoId > 0) {
+    const footerActions = document.createElement('div');
+    footerActions.className = 'pt-2 border-t border-amber-200/70 flex flex-wrap items-center gap-2';
+
+    const customQidInput = document.createElement('input');
+    customQidInput.type = 'text';
+    customQidInput.placeholder = 'Other QID (e.g. Q1048)';
+    customQidInput.className = 'flex-1 min-w-[130px] px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg font-mono';
+
+    const customQidBtn = document.createElement('button');
+    customQidBtn.type = 'button';
+    customQidBtn.className = 'px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer';
+    customQidBtn.textContent = 'Relink QID';
+    customQidBtn.addEventListener('click', async () => {
+      const q = customQidInput.value.trim().toUpperCase();
+      if (!/^Q\d+$/.test(q)) {
+        if (typeof showToast === 'function') showToast('Enter a valid Wikidata QID such as Q1048.', 'error');
+        return;
+      }
+      customQidBtn.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'switch_qid');
+        fd.append('annotation_neoid', String(annoNeoId));
+        fd.append('target_qid', q);
+        fd.append('propagate_cluster', (propagateCheckbox && propagateCheckbox.checked) ? 'true' : 'false');
+        fd.append('csrf_token', csrfToken);
+        const res = await fetch('/AJAX/relink_annotation.php', { method: 'POST', body: fd });
+        const out = await res.json();
+        if (!res.ok || !out.success) throw new Error(out.error || 'Relink failed.');
+        if (window.storedAnnotations && window.storedAnnotations.relations && Array.isArray(out.updated_annotations)) {
+          out.updated_annotations.forEach(ua => {
+            if (ua.uuid && window.storedAnnotations.relations[ua.uuid]) {
+              window.storedAnnotations.relations[ua.uuid].type = out.target_entity_type;
+            }
+          });
+        }
+        refreshTextHighlightsFromState();
+        if (typeof showToast === 'function') showToast(`Relinked annotation to ${q}.`, 'success');
+        const firstUuid = out.updated_annotations && out.updated_annotations[0] ? out.updated_annotations[0].uuid : null;
+        if (firstUuid) loadAnnotationData(firstUuid);
+      } catch (err) {
+        customQidBtn.disabled = false;
+        if (typeof showToast === 'function') showToast(err.message || 'Relink failed.', 'error');
+      }
+    });
+
+    const demoteBtn = document.createElement('button');
+    demoteBtn.type = 'button';
+    demoteBtn.className = 'px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer';
+    demoteBtn.textContent = 'Demote to suggestion';
+    demoteBtn.addEventListener('click', async () => {
+      demoteBtn.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'demote_to_suggestion');
+        fd.append('annotation_neoid', String(annoNeoId));
+        fd.append('csrf_token', csrfToken);
+        const res = await fetch('/AJAX/relink_annotation.php', { method: 'POST', body: fd });
+        const out = await res.json();
+        if (!res.ok || !out.success) throw new Error(out.error || 'Demotion failed.');
+        if (out.removed_annotation_uuid && window.storedAnnotations && window.storedAnnotations.relations) {
+          delete window.storedAnnotations.relations[out.removed_annotation_uuid];
+        }
+        if (out.suggestion) {
+          if (!Array.isArray(window.automatic_annotations)) {
+            window.automatic_annotations = [];
+          }
+          window.automatic_annotations.push(out.suggestion);
+        }
+        refreshTextHighlightsFromState();
+        if (typeof toggleSlide === 'function') toggleSlide(0);
+        if (typeof showToast === 'function') showToast('Annotation demoted to suggestion.', 'success');
+      } catch (err) {
+        demoteBtn.disabled = false;
+        if (typeof showToast === 'function') showToast(err.message || 'Demotion failed.', 'error');
+      }
+    });
+
+    footerActions.appendChild(customQidInput);
+    footerActions.appendChild(customQidBtn);
+    footerActions.appendChild(demoteBtn);
+    box.appendChild(footerActions);
+  }
+
+  return box;
+}
 
 function createDivider(string){
   /**

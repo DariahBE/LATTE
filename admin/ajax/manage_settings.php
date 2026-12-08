@@ -181,6 +181,118 @@ try {
             ]);
             break;
 
+        case 'upload_logo':
+            $maxBytes = 512 * 1024; // 512 KB
+            $minDim = 16;
+            $maxDim = 512;
+
+            if (!isset($_FILES['app_logo'])) {
+                throw new InvalidArgumentException('No logo file was uploaded.');
+            }
+            $file = $_FILES['app_logo'];
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+                if ($errCode === UPLOAD_ERR_INI_SIZE || $errCode === UPLOAD_ERR_FORM_SIZE) {
+                    throw new InvalidArgumentException('Logo file exceeds the maximum allowed upload size (512 KB).');
+                }
+                if ($errCode === UPLOAD_ERR_NO_FILE) {
+                    throw new InvalidArgumentException('Please select an image file to upload.');
+                }
+                throw new InvalidArgumentException('Logo upload failed with error code ' . $errCode . '.');
+            }
+
+            $tmpPath = $file['tmp_name'] ?? '';
+            if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+                throw new InvalidArgumentException('Invalid uploaded file.');
+            }
+
+            $size = (int)($file['size'] ?? 0);
+            if ($size <= 0 || $size > $maxBytes) {
+                throw new InvalidArgumentException('Logo file size must be 512 KB or smaller.');
+            }
+
+            $allowedMimeToExt = [
+                'image/png' => 'png',
+                'image/jpeg' => 'jpg',
+                'image/webp' => 'webp',
+            ];
+
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $detectedMime = $finfo ? finfo_file($finfo, $tmpPath) : '';
+                if ($finfo) {
+                    finfo_close($finfo);
+                }
+                if (!isset($allowedMimeToExt[$detectedMime])) {
+                    throw new InvalidArgumentException('Unsupported image format. Allowed formats: PNG, JPEG, WebP.');
+                }
+            }
+
+            $imageInfo = @getimagesize($tmpPath);
+            if ($imageInfo === false) {
+                throw new InvalidArgumentException('Uploaded file is not a valid image.');
+            }
+            $width = (int)$imageInfo[0];
+            $height = (int)$imageInfo[1];
+            $imageMime = $imageInfo['mime'] ?? '';
+            if (!isset($allowedMimeToExt[$imageMime])) {
+                throw new InvalidArgumentException('Unsupported image format. Allowed formats: PNG, JPEG, WebP.');
+            }
+            if ($width < $minDim || $height < $minDim) {
+                throw new InvalidArgumentException("Logo resolution ({$width}×{$height} px) is too small. Minimum is {$minDim}×{$minDim} px.");
+            }
+            if ($width > $maxDim || $height > $maxDim) {
+                throw new InvalidArgumentException("Logo resolution ({$width}×{$height} px) exceeds the maximum allowed {$maxDim}×{$maxDim} px.");
+            }
+
+            $brandingDir = ROOT_DIR . '/images/branding';
+            if (!is_dir($brandingDir) && !mkdir($brandingDir, 0755, true)) {
+                throw new RuntimeException('Failed to create branding directory.');
+            }
+
+            // Remove any previously uploaded custom logo files.
+            foreach (glob($brandingDir . '/app_logo.*') ?: [] as $existingFile) {
+                if (is_file($existingFile)) {
+                    @unlink($existingFile);
+                }
+            }
+
+            $ext = $allowedMimeToExt[$imageMime];
+            $relPath = 'images/branding/app_logo.' . $ext;
+            $destPath = ROOT_DIR . '/' . $relPath;
+            if (!move_uploaded_file($tmpPath, $destPath)) {
+                throw new RuntimeException('Failed to store uploaded logo file.');
+            }
+
+            ConfigModelManager::saveSettings(['app_logo' => $relPath]);
+            $baseUrl = defined('BASE_URL') ? BASE_URL : '';
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => "Application logo updated ({$width}×{$height} px).",
+                'logo_url' => ConfigModelManager::getAppLogoUrl($baseUrl),
+                'is_custom' => true,
+            ]);
+            break;
+
+        case 'reset_logo':
+            $brandingDir = ROOT_DIR . '/images/branding';
+            foreach (glob($brandingDir . '/app_logo.*') ?: [] as $existingFile) {
+                if (is_file($existingFile)) {
+                    @unlink($existingFile);
+                }
+            }
+            ConfigModelManager::saveSettings(['app_logo' => '']);
+            $baseUrl = defined('BASE_URL') ? BASE_URL : '';
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Application logo reset to default.',
+                'logo_url' => ConfigModelManager::getAppLogoUrl($baseUrl),
+                'is_custom' => false,
+            ]);
+            break;
+
         default:
             throw new InvalidArgumentException('Unknown settings action.');
     }

@@ -31,6 +31,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Index management - <?php echo htmlspecialchars(PROJECTNAME, ENT_QUOTES, 'UTF-8'); ?></title>
+    <?php if (class_exists('ConfigModelManager')) { echo ConfigModelManager::renderSiteIconLink(defined('BASE_URL') ? BASE_URL : ''); } ?>
     <script>window.BASE_URL = <?php echo json_encode($baseUrl); ?>;</script>
     <script src="<?php echo $baseUrl; ?>/admin/JS/validation.js"></script>
     <script src="<?php echo $baseUrl; ?>/admin/JS/idx_handles.js?v=<?php echo filemtime(__DIR__ . '/JS/idx_handles.js'); ?>"></script>

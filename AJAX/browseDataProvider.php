@@ -10,17 +10,41 @@
 
   $user_id = $user->checkSession();
 
-
-  $value = isset($_GET['value']) ? $_GET['value'] : '';    // DO NOT typecast, can be alphanumerical!
-  //to identify a node use:
-  if(isset($_GET['property'])){
-    $keyname = $_GET['property'];
-    //$value = 0;
-    $subresult = $node->matchSingleNode(false, $keyname, $value);
-    $value = isset($subresult['data'][0][0]) ? $subresult['data'][0][0]->get('ID') : 0;
+  // Support batch 1-hop expansion via POST JSON { values: [...] } or form POST values[].
+  $batchIds = null;
+  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $rawBody = file_get_contents('php://input');
+    $decoded = is_string($rawBody) && $rawBody !== '' ? json_decode($rawBody, true) : null;
+    if (is_array($decoded) && isset($decoded['values']) && is_array($decoded['values'])) {
+      $batchIds = $decoded['values'];
+    } elseif (isset($_POST['values']) && is_array($_POST['values'])) {
+      $batchIds = $_POST['values'];
+    } else {
+      $batchIds = [];
+    }
   }
-  //code required to extend beyond the EGO node in the network
-  $data = $node->getNeighbours((int)$value);
+
+  if ($batchIds !== null) {
+    $cleanIds = array_values(array_unique(array_filter(array_map('intval', $batchIds), function($id) {
+      return $id >= 0;
+    })));
+    if (empty($cleanIds)) {
+      echo json_encode(['nodes' => [], 'edges' => []]);
+      exit();
+    }
+    $data = $node->getNeighboursBatch($cleanIds);
+  } else {
+    $value = isset($_GET['value']) ? $_GET['value'] : '';    // DO NOT typecast, can be alphanumerical!
+    //to identify a node use:
+    if(isset($_GET['property'])){
+      $keyname = $_GET['property'];
+      //$value = 0;
+      $subresult = $node->matchSingleNode(false, $keyname, $value);
+      $value = isset($subresult['data'][0][0]) ? $subresult['data'][0][0]->get('ID') : 0;
+    }
+    //code required to extend beyond the EGO node in the network
+    $data = $node->getNeighbours((int)$value);
+  }
   $edges = array(); 
   $nodes = array(); 
   function addAsNode($nodeCypherMap){
@@ -76,19 +100,27 @@
     $leftNode = $row['n'];
     $edge = $row['r']; 
     $rightNode = $row['t'];
-    $r = addAsNode($rightNode);
-    if(boolval($r)){
-      $nodes[$r['id']] = $r;
+    if($rightNode !== null){
+      $r = addAsNode($rightNode);
+      if(boolval($r)){
+        $nodes[$r['id']] = $r;
+      }
     }
-    $l = addAsNode($leftNode);
-    if(boolval($l)){
-      $nodes[$l['id']] = $l;
+    if($leftNode !== null){
+      $l = addAsNode($leftNode);
+      if(boolval($l)){
+        $nodes[$l['id']] = $l;
+      }
+    }
+    if($edge === null){
+      continue;
     }
     //if there's a filter on the nodes, then don't return edges which connected to nodes that are missing from the graph.
     $startEdge = $edge['startNodeId'];
     $stopEdge = $edge['endNodeId'];
-    if((in_array($startEdge, array_keys($nodes))&&in_array($stopEdge, array_keys($nodes)))){
-      $edges[]= ['from'=>$startEdge, 'to'=>$stopEdge];
+    $edgeKey = $startEdge . '_' . $stopEdge;
+    if(isset($nodes[$startEdge], $nodes[$stopEdge]) && !isset($edges[$edgeKey])){
+      $edges[$edgeKey] = ['from'=>$startEdge, 'to'=>$stopEdge];
     }
   }
 
